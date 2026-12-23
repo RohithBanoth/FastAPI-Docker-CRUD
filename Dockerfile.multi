@@ -1,0 +1,17 @@
+# Stage 1 - Base
+FROM python:3.12 AS base
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Stage 2 - Testing
+FROM base AS testing
+RUN pip install --no-cache-dir pytest httpx
+COPY main.py .
+COPY test_main.py .
+RUN pytest -v
+
+# Stage 3 - Runtime
+FROM base AS runtime
+COPY --from=testing /app/main.py .
+CMD ["uvicorn","main:app","--host","0.0.0.0","--port","8000"]
