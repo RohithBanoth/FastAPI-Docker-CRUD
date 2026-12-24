@@ -15,6 +15,10 @@ def create_product(data:Product):
     products[product_id]={"id":product_id,"name":data.name,"price":data.price}
     return products[product_id]
 
+@app.get("/health")
+def health_check():
+    return {"status":"healthy"}
+
 @app.get("/products")
 def get_products():
     return list(products.values())
