@@ -1,17 +1,55 @@
 # Stage 1 - Base
 FROM python:3.12 AS base
+
+# Disable automatic bytecode generation and output buffering
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+# Set working directory
 WORKDIR /app
+
+# Copy requirements file
 COPY requirements.txt .
+
+# Install application dependencies
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Stage 2 - Testing
+# Stage 2 - Testing and Compilation
 FROM base AS testing
+
+# Install testing dependencies
 RUN pip install --no-cache-dir pytest httpx
+
+# Copy application code
 COPY main.py .
+
+# Copy test cases
 COPY test_main.py .
+
+# Execute automated tests
 RUN pytest -v
+
+# Compile source code into bytecode
+RUN python -m compileall -b main.py
 
 # Stage 3 - Runtime
 FROM base AS runtime
-COPY --from=testing /app/main.py .
+
+# Create non-root user and group
+RUN useradd --system --user-group --no-create-home appuser
+
+# Copy bytecode with restricted file permissions
+COPY --from=testing --chmod=644 /app/main.pyc .
+
+# Switch to non-root user
+USER appuser
+
+# Expose application port
+EXPOSE 8000
+
+# Monitor application health
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD ["python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=4)"]
+
+# Start FastAPI application
 CMD ["uvicorn","main:app","--host","0.0.0.0","--port","8000"]
